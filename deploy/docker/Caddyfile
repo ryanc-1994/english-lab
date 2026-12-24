@@ -1,0 +1,18 @@
+{$ENLAB_DOMAIN} {
+	root * /srv
+	basic_auth {
+		enlab {$ENLAB_HASH}
+	}
+	header {
+		-Server
+		Strict-Transport-Security "max-age=15552000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options SAMEORIGIN
+		Referrer-Policy no-referrer
+		Content-Security-Policy "frame-ancestors 'self'; base-uri 'self'; object-src 'self' blob:"
+	}
+	encode zstd gzip
+	@entry path / /index.html
+	header @entry Cache-Control "no-cache"
+	file_server
+}

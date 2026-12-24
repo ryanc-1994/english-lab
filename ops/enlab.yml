@@ -1,0 +1,52 @@
+name: ENlab
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test and package
+        run: |
+          set -e
+          for test in tests/*.cjs; do node "$test"; done
+          python3 scripts/package.py
+          cp ../deliverables/Type-Learn-static-site.zip "$GITHUB_SHA.zip"
+          unzip -tq "$GITHUB_SHA.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: website
+          path: ${{ github.sha }}.zip
+          retention-days: 14
+  deploy:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency: enlab-production
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: website
+      - name: Publish and check
+        env:
+          KEY: ${{ secrets.DEPLOY_KEY }}
+          HOST_KEYS: ${{ secrets.KNOWN_HOSTS }}
+          VPS: ${{ vars.VPS_HOST }}
+          DOMAIN: ${{ vars.ENLAB_DOMAIN }}
+        run: |
+          set -eu
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$HOST_KEYS" > ~/.ssh/known_hosts
+          opts=(-o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15)
+          scp "${opts[@]}" "$GITHUB_SHA.zip" "deploy@$VPS:$GITHUB_SHA.zip"
+          ssh "${opts[@]}" "deploy@$VPS" "bash ~/enlab/release.sh publish $GITHUB_SHA"
+          status=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "https://$DOMAIN/")
+          test "$status" = 401

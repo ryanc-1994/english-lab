@@ -1,0 +1,16 @@
+const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict');let spoken,stored;const us={lang:'en-US'},uk={lang:'en-GB'};const ctx={localStorage:{getItem:()=> 'en-US',setItem:(k,v)=>stored=v},speechSynthesis:{cancel(){},getVoices:()=>[us,uk],speak:u=>spoken=u},SpeechSynthesisUtterance:function(text){this.text=text}};vm.createContext(ctx);vm.runInContext(fs.readFileSync(require.resolve('../pronunciation.js'),'utf8'),ctx);assert.equal(ctx.Pronunciation.getAccent(),'en-US');ctx.Pronunciation.speak('hello',{});assert.equal(spoken.voice,us);ctx.Pronunciation.setAccent('en-GB');ctx.Pronunciation.speak('hello',{});assert.equal(spoken.voice,uk);assert.equal(spoken.lang,'en-GB');assert.equal(stored,'en-GB');ctx.Pronunciation.setAccent('invalid');assert.equal(ctx.Pronunciation.getAccent(),'en-GB');ctx.speechSynthesis.getVoices=()=>[us];const output={};ctx.Pronunciation.speak('test',output);assert.ok(output.textContent.includes('默认'));console.log('Passed: saved accent, US/UK voice selection, validation and unavailable-voice fallback.');
+let timer, delay, spokenCount=0;
+ctx.setTimeout=(callback,ms)=>{timer=callback;delay=ms;return 1};
+ctx.clearTimeout=()=>{timer=null};
+ctx.speechSynthesis.speak=utterance=>{spoken=utterance;spokenCount++};
+ctx.Pronunciation.speak('test',{}, {repeat:3});
+spoken.onend();
+assert.equal(spokenCount,1);
+assert.equal(delay,1200);
+timer();
+assert.equal(spokenCount,2);
+spoken.onend();
+assert.equal(spokenCount,2);
+ctx.Pronunciation.cancel();
+assert.equal(timer,null);
+console.log('Passed delayed repeat and cancellation before the next utterance.');

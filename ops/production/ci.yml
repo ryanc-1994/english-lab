@@ -1,0 +1,26 @@
+name: ENlab
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test and package
+        run: |
+          set -e
+          for test in tests/*.cjs; do node "$test"; done
+          python3 scripts/package.py
+          cp ../deliverables/Type-Learn-static-site.zip "$GITHUB_SHA.zip"
+          unzip -tq "$GITHUB_SHA.zip"
+          sha256sum "$GITHUB_SHA.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: website
+          path: ${{ github.sha }}.zip
+          retention-days: 14
